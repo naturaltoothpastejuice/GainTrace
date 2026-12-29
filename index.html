@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1565C0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>GainTrace</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #F6F8FA;
+      --surface: #FFFFFF;
+      --surface-var: #EAF0F6;
+      --text: #111827;
+      --text-muted: #5F6B7A;
+      --border: #D9E1EA;
+      --primary: #1565C0;
+      --on-primary: #FFFFFF;
+      --primary-soft: #D6E4FF;
+      --on-primary-soft: #001B3E;
+      --danger: #DC2626;
+      --nav-h: 64px;
+    }
+    [data-theme="dark"] {
+      --bg: #0F1115;
+      --surface: #181B22;
+      --surface-var: #242934;
+      --text: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --border: #2E3442;
+      --primary: #64B5F6;
+      --on-primary: #002F5C;
+      --primary-soft: #1E3A5F;
+      --on-primary-soft: #D6E4FF;
+      --danger: #F87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    #app {
+      display: flex; flex-direction: column; height: 100dvh; max-width: 520px;
+      margin: 0 auto; background: var(--bg); position: relative;
+    }
+    header.topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; min-height: 56px; background: var(--bg);
+      flex-shrink: 0;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .topbar-title {
+      font-size: 20px; font-weight: 700; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 20px; border: none;
+      background: transparent; color: var(--text); display: grid;
+      place-items: center; cursor: pointer; flex-shrink: 0;
+    }
+    .icon-btn:active { background: var(--surface-var); }
+    main {
+      flex: 1; overflow-y: auto; padding: 0 14px 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    main.no-scroll { overflow: hidden; }
+    nav.bottom-nav {
+      height: var(--nav-h); display: grid; grid-template-columns: repeat(3, 1fr);
+      background: var(--surface); border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom); flex-shrink: 0;
+    }
+    .nav-item {
+      border: none; background: transparent; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .nav-item.active { color: var(--primary); }
+    .nav-pill {
+      padding: 4px 16px; border-radius: 16px; display: grid; place-items: center;
+    }
+    .nav-item.active .nav-pill { background: var(--primary-soft); color: var(--on-primary-soft); }
+
+    /* Segmented Toggle */
+    .segmented {
+      display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-var);
+      border-radius: 22px; padding: 3px; border: 1px solid var(--border);
+    }
+    .seg-btn {
+      border: none; background: transparent; color: var(--text-muted);
+      padding: 8px; border-radius: 18px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .seg-btn.active { background: var(--surface); color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+
+    /* Timer Bar */
+    .timer-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 14px;
+    }
+    .timer-bar.overdue { background: var(--primary-soft); border-color: var(--primary); }
+    .timer-label { font-size: 11px; color: var(--text-muted); }
+    .timer-value { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .timer-bar.overdue .timer-value { color: var(--primary); }
+    .alarm-chip {
+      display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+      border-radius: 12px; border: none; background: var(--surface-var);
+      color: var(--text-muted); font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .alarm-chip.on { background: var(--primary-soft); color: var(--primary); }
+
+    /* Chart Container */
+    .chart-wrap {
+      flex: 1; min-height: 210px; border-radius: 16px; border: 1px solid var(--border);
+      position: relative; overflow: hidden; display: flex; flex-direction: column;
+    }
+    .chart-scroll {
+      flex: 1; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+      position: relative;
+    }
+    .chart-zoom {
+      position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; z-index: 5;
+    }
+    .zoom-btn {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer;
+      opacity: 0.85;
+    }
+
+    /* Input Card */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px;
+    }
+    .input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .val-box {
+      flex: 1; height: 46px; border-radius: 12px; background: var(--surface-var);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800; cursor: pointer; border: none; color: var(--text);
+    }
+    .step-btn {
+      width: 46px; height: 46px; border-radius: 23px; border: none;
+      background: var(--surface-var); color: var(--text); font-size: 22px;
+      font-weight: 700; cursor: pointer; flex-shrink: 0;
+    }
+    .step-btn:active { opacity: 0.7; }
+    .inc-badge {
+      height: 46px; min-width: 58px; padding: 0 10px; border-radius: 12px; border: none;
+      background: var(--primary-soft); color: var(--on-primary-soft);
+      font-size: 13px; font-weight: 800; cursor: pointer; flex-shrink: 0;
+    }
+    .inc-badge.muted { background: var(--surface-var); color: var(--text-muted); cursor: default; }
+    .primary-btn {
+      width: 100%; height: 48px; border-radius: 14px; border: none;
+      background: var(--primary); color: var(--on-primary);
+      font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .primary-btn:active { opacity: 0.88; }
+    .danger-btn {
+      width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--danger);
+      background: transparent; color: var(--danger); font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+
+    /* Chips & Lists */
+    .chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 7px 12px; border-radius: 18px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .chip.active { background: var(--primary-soft); border-color: var(--primary); color: var(--on-primary-soft); }
+    .color-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    .ex-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 13px 14px; cursor: pointer;
+    }
+    .ex-name { font-size: 16px; font-weight: 700; margin-bottom: 3px; }
+    .ex-sub { font-size: 12px; color: var(--text-muted); }
+
+    .fab {
+      position: absolute; right: 18px; bottom: calc(var(--nav-h) + 18px);
+      width: 56px; height: 56px; border-radius: 16px; border: none;
+      background: var(--primary); color: var(--on-primary); font-size: 28px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.22); cursor: pointer; z-index: 10;
+    }
+
+    /* Settings rows */
+    .sec-title { font-size: 12px; font-weight: 700; color: var(--primary); margin: 6px 4px 2px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .set-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .set-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--border);
+    }
+    .set-row:last-child { border-bottom: none; }
+    .set-row-title { font-size: 15px; font-weight: 600; }
+    .set-row-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Modal & Snackbar */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 100;
+    }
+    .modal {
+      width: 100%; max-width: 380px; background: var(--surface); color: var(--text);
+      border-radius: 20px; padding: 20px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 14px; max-height: 88dvh; overflow-y: auto;
+    }
+    .modal h3 { margin: 0; font-size: 18px; }
+    .field {
+      width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 16px;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+    .text-btn {
+      padding: 10px 14px; border-radius: 10px; border: none;
+      background: transparent; color: var(--primary); font-weight: 700; cursor: pointer;
+    }
+    .solid-btn {
+      padding: 10px 16px; border-radius: 10px; border: none;
+      background: var(--primary); color: var(--on-primary); font-weight: 700; cursor: pointer;
+    }
+    .snackbar {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(var(--nav-h) + 14px); width: calc(100% - 28px); max-width: 480px;
+      background: #1F2937; color: #F9FAFB; padding: 12px 16px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.3); z-index: 90;
+    }
+    .snackbar button {
+      border: none; background: transparent; color: #64B5F6; font-weight: 800; cursor: pointer; font-size: 14px;
+    }
+    .tier-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tier-card {
+      border: 1px solid var(--border); border-radius: 14px; padding: 12px 6px;
+      text-align: center; cursor: pointer; background: var(--surface);
+    }
+    .tier-card.active { border: 2px solid var(--primary); background: var(--primary-soft); }
+    .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    input[type="checkbox"].toggle { width: 22px; height: 22px; accent-color: var(--primary); }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <input id="import-file" type="file" accept="application/json,.json" style="display:none" />
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const STORAGE_DATA = 'gaintrace_v1_data';
+    const STORAGE_SETTINGS = 'gaintrace_v1_settings';
+
+    const I18N = {
+      de: {
+        exercises: 'Übungen', active: 'Aktiv', settings: 'Einstellungen',
+        bySet: 'Nach Sätzen', byDate: 'Nach Datum',
+        sinceLast: 'Seit letztem Satz', off: 'Aus',
+        logSet: 'Satz eintragen', repsShort: 'Wdh.',
+        saved: 'Satz gespeichert', undo: 'Rückgängig',
+        sortCustom: 'Eigene', sortRecent: 'Zuletzt trainiert', sortAlpha: 'A–Z',
+        noSets: 'Noch keine Sätze', emptyChart: 'Noch keine Sätze eingetragen',
+        last: 'Letzter', newExercise: 'Neue Übung', editExercise: 'Übung bearbeiten',
+        exName: 'Übungsname', weightInc: 'Gewichtsinkrement', customKg: 'Eigener Wert (kg)',
+        allowNeg: 'Körpergewicht & negative Werte erlauben (0 kg, -15 kg)',
+        save: 'Speichern', create: 'Erstellen', cancel: 'Abbrechen', close: 'Schließen',
+        delete: 'Löschen', edit: 'Bearbeiten', deleteEx: 'Übung dauerhaft löschen',
+        supportTitle: 'GainTrace unterstützen', supportSub: 'Freiwillig · Keine Werbung · 100 % offline',
+        displaySec: 'Anzeige & Diagramm', theme: 'Design (Theme)',
+        themeSys: 'System', themeLight: 'Hell', themeDark: 'Dunkel',
+        chartStyle: 'Diagramm-Darstellung', chartStyleSub: 'Form, Farben (inkl. Barrierefrei), Hintergrund & Gitter',
+        language: 'Sprache', langSys: 'Systemsprache',
+        sessionsSec: 'Trainingseinheiten', autoSplit: 'Automatische Trennung',
+        afterHours: (h) => `Neue Einheit ab ${h} Std. Pause`,
+        backupSec: 'Daten & Backups (JSON)', exportJson: 'Backup exportieren (JSON)',
+        exportSub: 'Trainingshistorie als Datei speichern',
+        importJson: 'Backup importieren (JSON)', importSub: 'Historie aus JSON-Datei laden',
+        restAlarm: 'Pausen-Wecker', restAlarmToggle: 'Kurzes Signal bei Überschreitung',
+        testSignal: 'Signal testen', shape: 'Markierung pro Satz',
+        colorPreset: 'Farbschema', canvasBg: 'Diagramm-Hintergrund', grid: 'Gitternetzlinien',
+        gridNote: 'Vertikale Trennlinien zwischen Trainingseinheiten bleiben immer sichtbar.',
+        setDialogTitle: (n) => `Satz #${n}`, editSet: 'Satz korrigieren',
+        weightLabel: 'Gewicht (kg)', repsLabel: 'Wiederholungen',
+        incPickerTitle: 'Gewichtsinkrement wählen',
+        backupExported: 'JSON-Backup gespeichert',
+        backupImported: (n) => `Backup geladen (${n} Sätze)`,
+        backupError: 'Ungültige Backup-Datei'
+      },
+      en: {
+        exercises: 'Exercises', active: 'Active', settings: 'Settings',
+        bySet: 'By Sets', byDate: 'By Date',
+        sinceLast: 'Since last set', off: 'Off',
+        logSet: 'Log Set', repsShort: 'reps',
+        saved: 'Set saved', undo: 'Undo',
+        sortCustom: 'Custom', sortRecent: 'Recently trained', sortAlpha: 'A–Z',
+        noSets: 'No sets yet', emptyChart: 'No sets logged yet',
+        last: 'Last', newExercise: 'New Exercise', editExercise: 'Edit Exercise',
+        exName: 'Exercise name', weightInc: 'Weight increment', customKg: 'Custom value (kg)',
+        allowNeg: 'Allow bodyweight & negative values (0 kg, -15 kg)',
+        save: 'Save', create: 'Create', cancel: 'Cancel', close: 'Close',
+        delete: 'Delete', edit: 'Edit', deleteEx: 'Delete exercise permanently',
+        supportTitle: 'Support GainTrace', supportSub: 'Voluntary · No ads · 100% offline',
+        displaySec: 'Display & Chart', theme: 'Theme',
+        themeSys: 'System', themeLight: 'Light', themeDark: 'Dark',
+        chartStyle: 'Chart Appearance', chartStyleSub: 'Shape, colors (incl. colorblind-safe), canvas & grid',
+        language: 'Language', langSys: 'System language',
+        sessionsSec: 'Sessions', autoSplit: 'Automatic split',
+        afterHours: (h) => `New session after ${h}h break`,
+        backupSec: 'Data & Backups (JSON)', exportJson: 'Export backup (JSON)',
+        exportSub: 'Save full training history to file',
+        importJson: 'Import backup (JSON)', importSub: 'Restore history from JSON file',
+        restAlarm: 'Rest Alert', restAlarmToggle: 'Short alert when rest exceeded',
+        testSignal: 'Test signal', shape: 'Set marker shape',
+        colorPreset: 'Color preset', canvasBg: 'Canvas background', grid: 'Grid lines',
+        gridNote: 'Vertical session divider lines always remain visible.',
+        setDialogTitle: (n) => `Set #${n}`, editSet: 'Edit set',
+        weightLabel: 'Weight (kg)', repsLabel: 'Reps',
+        incPickerTitle: 'Choose weight increment',
+        backupExported: 'JSON backup saved',
+        backupImported: (n) => `Backup restored (${n} sets)`,
+        backupError: 'Invalid backup file'
+      }
+    };
+
+    const PRESET_COLORS = {
+      GAIN_BLUE: { label: 'GainTrace Blau', light: ['#1565C0', '#E65100'], dark: ['#64B5F6', '#FFB74D'] },
+      COLORBLIND_SAFE: { label: 'Barrierefrei (Okabe-Ito)', light: ['#0072B2', '#D55E00'], dark: ['#56B4E9', '#E69F00'] },
+      EMERALD: { label: 'Smaragd', light: ['#047857', '#D97706'], dark: ['#34D399', '#FBBF24'] },
+      CORAL: { label: 'Koralle', light: ['#BE123C', '#0284C7'], dark: ['#FB7185', '#38BDF8'] },
+      AMBER: { label: 'Bernstein', light: ['#B45309', '#1D4ED8'], dark: ['#FBBF24', '#60A5FA'] },
+      MONOCHROME: { label: 'Monochrom', light: ['#111827', '#1565C0'], dark: ['#F3F4F6', '#64B5F6'] }
+    };
+
+    function createDefaultData() {
+      const now = Date.now(), d = 86400000, m = 60000;
+      return {
+        exercises: [
+          { id: 1, name: 'Bankdrücken (Langhantel)', weightIncrement: 2.5, repIncrement: 1, allowNegativeWeight: false, sortOrder: 0 },
+          { id: 2, name: 'Kniebeugen', weightIncrement: 5, repIncrement: 1, allowNegativeWeight: false, sortOrder: 1 },
+          { id: 3, name: 'Klimmzüge', weightIncrement: 1, repIncrement: 1, allowNegativeWeight: true, sortOrder: 2 },
+          { id: 4, name: 'Seitheben', weightIncrement: 1, repIncrement: 1, allowNegativeWeight: false, sortOrder: 3 }
+        ],
+        sets: [
+          { id: 1, exerciseId: 1, sessionId: 101, weightKg: 80, reps: 10, timestampMillis: now - 10 * d },
+          { id: 2, exerciseId: 1, sessionId: 101, weightKg: 80, reps: 9, timestampMillis: now - 10 * d + 3 * m },
+          { id: 3, exerciseId: 1, sessionId: 101, weightKg: 77.5, reps: 8, timestampMillis: now - 10 * d + 6 * m },
+          { id: 4, exerciseId: 1, sessionId: 102, weightKg: 82.5, reps: 8, timestampMillis: now - 5 * d },
+          { id: 5, exerciseId: 1, sessionId: 102, weightKg: 82.5, reps: 8, timestampMillis: now - 5 * d + 3 * m },
+          { id: 6, exerciseId: 1, sessionId: 102, weightKg: 80, reps: 7, timestampMillis: now - 5 * d + 6 * m },
+          { id: 7, exerciseId: 1, sessionId: 103, weightKg: 85, reps: 8, timestampMillis: now - 2 * m },
+          { id: 8, exerciseId: 1, sessionId: 103, weightKg: 85, reps: 7, timestampMillis: now - 1 * m },
+          { id: 9, exerciseId: 2, sessionId: 201, weightKg: 100, reps: 6, timestampMillis: now - 6 * d },
+          { id: 10, exerciseId: 2, sessionId: 201, weightKg: 105, reps: 6, timestampMillis: now - 6 * d + 4 * m },
+          { id: 11, exerciseId: 2, sessionId: 202, weightKg: 110, reps: 5, timestampMillis: now - 2 * d },
+          { id: 12, exerciseId: 3, sessionId: 301, weightKg: 0, reps: 8, timestampMillis: now - 4 * d },
+          { id: 13, exerciseId: 3, sessionId: 301, weightKg: 5, reps: 6, timestampMillis: now - 4 * d + 3 * m },
+          { id: 14, exerciseId: 4, sessionId: 401, weightKg: 12, reps: 12, timestampMillis: now - 3 * d }
+        ]
+      };
+    }
+
+    function loadJSON(key, fallback) {
+      try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+      catch { return fallback; }
+    }
+
+    const state = {
+      data: loadJSON(STORAGE_DATA, createDefaultData()),
+      settings: Object.assign({
+        themeMode: 'SYSTEM',
+        language: 'SYSTEM',
+        sessionGapMinutes: 180,
+        restAlarmEnabled: false,
+        restAlarmSeconds: 120,
+        exerciseSortMode: 'CUSTOM',
+        lastSelectedExerciseId: 1,
+        markerShape: 'CROSS_X',
+        colorPreset: 'GAIN_BLUE',
+        canvasStyle: 'SYSTEM',
+        gridLinesMode: 'ALL'
+      }, loadJSON(STORAGE_SETTINGS, {})),
+      tab: 'ACTIVE',
+      subScreen: null,
+      editingExerciseId: null,
+      xAxisMode: 'BY_SET',
+      zoom: 1,
+      inputWeight: 85,
+      inputReps: 7,
+      lastSyncedExId: null,
+      reordering: false,
+      modal: null,
+      snackbar: null,
+      alertedTimestamp: null
+    };
+
+    function persist() {
+      localStorage.setItem(STORAGE_DATA, JSON.stringify(state.data));
+      localStorage.setItem(STORAGE_SETTINGS, JSON.stringify(state.settings));
+    }
+
+    function getLang() {
+      if (state.settings.language === 'DE') return 'de';
+      if (state.settings.language === 'EN') return 'en';
+      return (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en';
+    }
+    function t() { return I18N[getLang()]; }
+
+    function isDark() {
+      if (state.settings.themeMode === 'DARK') return true;
+      if (state.settings.themeMode === 'LIGHT') return false;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function applyTheme() {
+      const dark = isDark();
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#0F1115' : '#1565C0');
+    }
+
+    function fmtKg(v) {
+      const r = Math.round(v * 100) / 100;
+      return Number.isInteger(r) ? String(r) : String(r).replace('.', getLang() === 'de' ? ',' : '.');
+    }
+
+    function fmtDur(sec) {
+      const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function fmtDateShort(ms) {
+      const d = new Date(ms);
+      return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+    }
+
+    function triggerRestAlert() {
+      if (navigator.vibrate) navigator.vibrate([90, 80, 90]);
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const beep = (start) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.value = 880;
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(start); osc.stop(start + 0.13);
+        };
+        beep(ctx.currentTime);
+        beep(ctx.currentTime + 0.18);
+      } catch {}
+    }
+
+    function getActiveExercise() {
+      const exs = state.data.exercises;
+      if (!exs.length) return null;
+      return exs.find((e) => e.id === state.settings.lastSelectedExerciseId) || exs[0];
+    }
+
+    function getSetsForExercise(exId) {
+      return state.data.sets
+        .filter((s) => s.exerciseId === exId)
+        .sort((a, b) => a.timestampMillis - b.timestampMillis || a.id - b.id);
+    }
+
+    function syncInputForActive() {
+      const ex = getActiveExercise();
+      if (!ex || state.lastSyncedExId === ex.id) return;
+      state.lastSyncedExId = ex.id;
+      const sets = getSetsForExercise(ex.id);
+      if (sets.length) {
+        const last = sets[sets.length - 1];
+        state.inputWeight = last.weightKg;
+        state.inputReps = last.reps;
+      } else {
+        state.inputWeight = ex.allowNegativeWeight ? 0 : 20;
+        state.inputReps = 8;
+      }
+    }
+
+    function resolveChartColors() {
+      const dark = isDark();
+      const preset = PRESET_COLORS[state.settings.colorPreset] || PRESET_COLORS.GAIN_BLUE;
+      const [marker, selected] = dark ? preset.dark : preset.light;
+      let bg = dark ? '#181B22' : '#FFFFFF';
+      if (state.settings.canvasStyle === 'HIGH_CONTRAST') bg = dark ? '#000000' : '#FFFFFF';
+      if (state.settings.canvasStyle === 'PAPER') bg = dark ? '#1C1B18' : '#FAF8F3';
+      return {
+        bg, marker, selected,
+        rep: dark ? '#E5E7EB' : '#1F2937',
+        axis: dark ? '#9CA3AF' : '#6B7280',
+        grid: dark ? '#2B303B' : '#E5E7EB',
+        divider: dark ? '#6B7280' : '#9CA3AF'
+      };
+    }
+
+    function markerSvg(shape, x, y, color, r = 6.5, sw = 2.6) {
+      if (shape === 'DOT') return `<circle cx="${x}" cy="${y}" r="${r * 0.85}" fill="${color}"/>`;
+      if (shape === 'RING') return `<circle cx="${x}" cy="${y}" r="${r * 0.88}" fill="none" stroke="${color}" stroke-width="${sw}"/>`;
+      if (shape === 'DIAMOND') {
+        const d = r * 1.15;
+        return `<polygon points="${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}" fill="${color}"/>`;
+      }
+      return `<g stroke="${color}" stroke-width="${sw}" stroke-linecap="round">
+        <line x1="${x - r}" y1="${y - r}" x2="${x + r}" y2="${y + r}"/>
+        <line x1="${x + r}" y1="${y - r}" x2="${x - r}" y2="${y + r}"/>
+      </g>`;
+    }
+
+    function niceYRange(minW, maxW) {
+      const span = Math.max(5, maxW - minW);
+      const pMin = minW - span * 0.2, pMax = maxW + span * 0.3;
+      const rough = (pMax - pMin) / 4.5;
+      const step = rough <= 1 ? 1 : rough <= 2.5 ? 2.5 : rough <= 5 ? 5 : rough <= 10 ? 10 : rough <= 20 ? 20 : 25;
+      const minT = Math.floor(pMin / step) * step;
+      const maxT = Math.max(minT + step, Math.ceil(pMax / step) * step);
+      const ticks = [];
+      for (let v = minT; v <= maxT + 0.001; v += step) ticks.push(Math.round(v * 100) / 100);
+      return { min: minT, max: maxT, ticks };
+    }
+
+    function renderMainChartSvg(sets, heightPx = 235, interactive = true) {
+      const c = resolveChartColors();
+      if (!sets.length) {
+        return `<div style="height:100%;display:grid;place-items:center;color:${c.axis};font-size:14px;background:${c.bg}">${t().emptyChart}</div>`;
+      }
+      const padL = 44, padR = 24, padT = 30, padB = 28;
+      const minW = Math.min(...sets.map((s) => s.weightKg));
+      const maxW = Math.max(...sets.map((s) => s.weightKg));
+      const yr = niceYRange(minW, maxW);
+
+      const baseWidth = Math.max(320, sets.length * 42 * state.zoom + padL + padR);
+      const plotW = baseWidth - padL - padR;
+      const plotH = heightPx - padT - padB;
+      const minT = sets[0].timestampMillis, maxT = sets[sets.length - 1].timestampMillis;
+      const tSpan = Math.max(1, maxT - minT);
+
+      const xPos = (i) => {
+        if (state.xAxisMode === 'BY_DATE' && sets.length > 1 && tSpan > 1) {
+          return padL + 16 + ((sets[i].timestampMillis - minT) / tSpan) * (plotW - 32);
+        }
+        return sets.length === 1 ? padL + plotW / 2 : padL + 18 + (i / (sets.length - 1)) * (plotW - 36);
+      };
+      const yPos = (w) => padT + plotH - ((w - yr.min) / (yr.max - yr.min)) * plotH;
+
+      let svg = `<svg width="${baseWidth}" height="${heightPx}" viewBox="0 0 ${baseWidth} ${heightPx}" style="display:block;background:${c.bg}">`;
+
+      yr.ticks.forEach((tv) => {
+        const y = yPos(tv);
+        if (state.settings.gridLinesMode !== 'NONE') {
+          svg += `<line x1="${padL}" y1="${y}" x2="${baseWidth - padR}" y2="${y}" stroke="${c.grid}" stroke-width="1"/>`;
+        }
+        svg += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="${c.axis}">${fmtKg(tv)}</text>`;
+      });
+
+      if (state.settings.gridLinesMode === 'ALL') {
+        sets.forEach((_, i) => {
+          const x = xPos(i);
+          svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${heightPx - padB}" stroke="${c.grid}" stroke-opacity="0.6" stroke-width="1"/>`;
+        });
+      }
+
+      let sNum = 0, i = 0;
+      while (i < sets.length) {
+        sNum++;
+        const sid = sets[i].sessionId;
+        let end = i;
+        while (end + 1 < sets.length && sets[end + 1].sessionId === sid) end++;
+        const cx = (xPos(i) + xPos(end)) / 2;
+        svg += `<text x="${cx}" y="16" text-anchor="middle" font-size="10" font-weight="600" fill="${c.axis}">TE ${sNum} (${fmtDateShort(sets[i].timestampMillis)})</text>`;
+        if (end < sets.length - 1) {
+          const dx = (xPos(end) + xPos(end + 1)) / 2;
+          svg += `<line x1="${dx}" y1="${padT - 6}" x2="${dx}" y2="${heightPx - padB}" stroke="${c.divider}" stroke-width="1.6" stroke-dasharray="6 5"/>`;
+        }
+        i = end + 1;
+      }
+
+      svg += `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${heightPx - padB}" stroke="${c.axis}" stroke-opacity="0.5" stroke-width="1.2"/>`;
+      svg += `<line x1="${padL}" y1="${heightPx - padB}" x2="${baseWidth - padR}" y2="${heightPx - padB}" stroke="${c.axis}" stroke-opacity="0.5" stroke-width="1.2"/>`;
+
+      sets.forEach((s, idx) => {
+        const x = xPos(idx), y = yPos(s.weightKg);
+        svg += `<g ${interactive ? `data-set-id="${s.id}" style="cursor:pointer"` : ''}>`;
+        if (interactive) svg += `<circle cx="${x}" cy="${y}" r="18" fill="transparent"/>`;
+        svg += markerSvg(state.settings.markerShape, x, y, c.marker);
+        svg += `<text x="${x}" y="${y - 11}" text-anchor="middle" font-size="11" font-weight="700" fill="${c.rep}">${s.reps}</text>`;
+        svg += `</g>`;
+        if (state.xAxisMode === 'BY_SET') {
+          svg += `<text x="${x}" y="${heightPx - 8}" text-anchor="middle" font-size="10" fill="${c.axis}">${idx + 1}</text>`;
+        } else if (idx === 0 || sets[idx - 1].sessionId !== s.sessionId) {
+          svg += `<text x="${x}" y="${heightPx - 8}" text-anchor="middle" font-size="10" fill="${c.axis}">${fmtDateShort(s.timestampMillis)}</text>`;
+        }
+      });
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    function renderMiniChartSvg(sets) {
+      const c = resolveChartColors();
+      const recent = sets.slice(-10);
+      if (!recent.length) return `<svg width="82" height="38"></svg>`;
+      const minW = Math.min(...recent.map((s) => s.weightKg));
+      const maxW = Math.max(...recent.map((s) => s.weightKg));
+      const span = Math.max(0.001, maxW - minW);
+      let svg = `<svg width="82" height="38" viewBox="0 0 82 38">`;
+      recent.forEach((s, idx) => {
+        const x = recent.length === 1 ? 41 : 8 + (idx / (recent.length - 1)) * 66;
+        const y = maxW === minW ? 19 : 31 - ((s.weightKg - minW) / span) * 24;
+        svg += markerSvg(state.settings.markerShape, x, y, c.marker, 3.2, 1.8);
+      });
+      return svg + `</svg>`;
+    }
+
+    function showSnackbar(text, undoAction = null) {
+      if (state.snackbar && state.snackbar.timer) clearTimeout(state.snackbar.timer);
+      const timer = setTimeout(() => { state.snackbar = null; render(); }, 4500);
+      state.snackbar = { text, undoAction, timer };
+      render();
+    }
+
+    function logSet() {
+      const ex = getActiveExercise();
+      if (!ex) return;
+      const now = Date.now();
+      const sets = getSetsForExercise(ex.id);
+      const last = sets[sets.length - 1];
+      const gapMs = state.settings.sessionGapMinutes * 60000;
+      const sessionId = (!last || (now - last.timestampMillis) > gapMs) ? now : last.sessionId;
+      const newSet = {
+        id: now + Math.floor(Math.random() * 1000),
+        exerciseId: ex.id,
+        sessionId,
+        weightKg: Math.round(state.inputWeight * 100) / 100,
+        reps: Math.max(1, state.inputReps),
+        timestampMillis: now
+      };
+      state.data.sets.push(newSet);
+      persist();
+      showSnackbar(`${t().saved} (${fmtKg(newSet.weightKg)} kg × ${newSet.reps})`, () => {
+        state.data.sets = state.data.sets.filter((s) => s.id !== newSet.id);
+        persist();
+        state.snackbar = null;
+        render();
+      });
+      requestAnimationFrame(scrollChartRight);
+    }
+
+    function scrollChartRight() {
+      const el = document.getElementById('main-chart-scroll');
+      if (el) el.scrollLeft = el.scrollWidth;
+    }
+
+    function getSortedExercises() {
+      const list = state.data.exercises.map((ex) => {
+        const sets = getSetsForExercise(ex.id);
+        return { ex, sets, last: sets[sets.length - 1] || null };
+      });
+      if (state.settings.exerciseSortMode === 'LAST_TRAINED') {
+        return list.sort((a, b) => (b.last?.timestampMillis || 0) - (a.last?.timestampMillis || 0));
+      }
+      if (state.settings.exerciseSortMode === 'ALPHABETICAL') {
+        return list.sort((a, b) => a.ex.name.localeCompare(b.ex.name));
+      }
+      return list.sort((a, b) => (a.ex.sortOrder ?? 0) - (b.ex.sortOrder ?? 0));
+    }
+
+    function moveExercise(idx, dir) {
+      const sorted = getSortedExercises().map((i) => i.ex);
+      const target = idx + dir;
+      if (target < 0 || target >= sorted.length) return;
+      [sorted[idx], sorted[target]] = [sorted[target], sorted[idx]];
+      sorted.forEach((e, i) => { e.sortOrder = i; });
+      state.settings.exerciseSortMode = 'CUSTOM';
+      persist();
+      render();
+    }
+
+    function renderActiveView() {
+      syncInputForActive();
+      const ex = getActiveExercise();
+      if (!ex) {
+        return `<header class="topbar"><div class="topbar-title">GainTrace</div></header>
+          <main style="justify-content:center;align-items:center;text-align:center">
+            <p>${t().noSets}</p>
+            <button class="solid-btn" onclick="openEditor(null)">+ ${t().newExercise}</button>
+          </main>`;
+      }
+      const sets = getSetsForExercise(ex.id);
+      const last = sets[sets.length - 1];
+      const elapsed = last ? Math.max(0, Math.floor((Date.now() - last.timestampMillis) / 1000)) : null;
+      const overdue = state.settings.restAlarmEnabled && elapsed !== null && elapsed >= state.settings.restAlarmSeconds;
+      const timerTxt = elapsed === null ? '--:--' : (elapsed >= 10800 ? '> 3 Std.' : fmtDur(elapsed));
+
+      return `
+        <header class="topbar">
+          <div class="topbar-left"><div class="topbar-title">${ex.name}</div></div>
+          <button class="icon-btn" onclick="openEditor(${ex.id})" aria-label="${t().edit}">✎</button>
+        </header>
+        <main class="no-scroll">
+          <div class="segmented">
+            <button class="seg-btn ${state.xAxisMode === 'BY_SET' ? 'active' : ''}" onclick="setAxis('BY_SET')">${t().bySet}</button>
+            <button class="seg-btn ${state.xAxisMode === 'BY_DATE' ? 'active' : ''}" onclick="setAxis('BY_DATE')">${t().byDate}</button>
+          </div>
+          <div class="timer-bar ${overdue ? 'overdue' : ''}" id="timer-bar">
+            <div>
+              <div class="timer-label">${t().sinceLast}</div>
+              <div class="timer-value" id="timer-val">${timerTxt}</div>
+            </div>
+            <button class="alarm-chip ${state.settings.restAlarmEnabled ? 'on' : ''}" onclick="openRestAlarmModal()">
+              <span>${state.settings.restAlarmEnabled ? '⏰' : '🔕'}</span>
+              <span>${state.settings.restAlarmEnabled ? fmtDur(state.settings.restAlarmSeconds) : t().off}</span>
+            </button>
+          </div>
+          <div class="chart-wrap">
+            <div class="chart-zoom">
+              <button class="zoom-btn" onclick="changeZoom(-0.25)">−</button>
+              <button class="zoom-btn" onclick="changeZoom(0.25)">+</button>
+            </div>
+            <div class="chart-scroll" id="main-chart-scroll">
+              ${renderMainChartSvg(sets, 235, true)}
+            </div>
+          </div>
+          <div class="card">
+            <div class="input-row">
+              <button class="val-box" onclick="openDirectInput('weight')">${fmtKg(state.inputWeight)} kg</button>
+              <button class="step-btn" onclick="stepWeight(-1)">−</button>
+              <button class="step-btn" onclick="stepWeight(1)">+</button>
+              <button class="inc-badge" onclick="openIncrementModal()">±${fmtKg(ex.weightIncrement)}</button>
+            </div>
+            <div class="input-row">
+              <button class="val-box" onclick="openDirectInput('reps')">${state.inputReps} ${t().repsShort}</button>
+              <button class="step-btn" onclick="stepReps(-1)">−</button>
+              <button class="step-btn" onclick="stepReps(1)">+</button>
+              <button class="inc-badge muted">±${ex.repIncrement}</button>
+            </div>
+            <button class="primary-btn" onclick="logSet()">${t().logSet}</button>
+          </div>
+        </main>`;
+    }
+
+    function renderExercisesView() {
+      const items = getSortedExercises();
+      const sm = state.settings.exerciseSortMode;
+      return `
+        <header class="topbar">
+          <div class="topbar-title">${t().exercises}</div>
+          ${items.length > 1 ? `<button class="icon-btn" onclick="toggleReorder()">${state.reordering ? '✓' : '⇅'}</button>` : ''}
+        </header>
+        <main>
+          <div class="chips-row">
+            <button class="chip ${sm === 'CUSTOM' ? 'active' : ''}" onclick="setSort('CUSTOM')">${t().sortCustom}</button>
+            <button class="chip ${sm === 'LAST_TRAINED' ? 'active' : ''}" onclick="setSort('LAST_TRAINED')">${t().sortRecent}</button>
+            <button class="chip ${sm === 'ALPHABETICAL' ? 'active' : ''}" onclick="setSort('ALPHABETICAL')">${t().sortAlpha}</button>
+          </div>
+          ${items.map((item, idx) => `
+            <div class="ex-card" onclick="${state.reordering ? '' : `selectExercise(${item.ex.id})`}">
+              <div style="min-width:0;flex:1">
+                <div class="ex-name">${item.ex.name}</div>
+                <div class="ex-sub">${item.last ? `${t().last}: ${fmtKg(item.last.weightKg)} kg × ${item.last.reps}` : t().noSets} · ±${fmtKg(item.ex.weightIncrement)} kg</div>
+              </div>
+              ${state.reordering ? `
+                <div style="display:flex;gap:4px">
+                  <button class="icon-btn" onclick="moveExercise(${idx}, -1)" ${idx === 0 ? 'disabled style="opacity:.3"' : ''}>↑</button>
+                  <button class="icon-btn" onclick="moveExercise(${idx}, 1)" ${idx === items.length - 1 ? 'disabled style="opacity:.3"' : ''}>↓</button>
+                </div>` : renderMiniChartSvg(item.sets)}
+            </div>`).join('')}
+          <div style="height:72px"></div>
+        </main>
+        <button class="fab" onclick="openEditor(null)">+</button>`;
+    }
+
+    function renderSettingsView() {
+      const s = state.settings;
+      const themeLabel = s.themeMode === 'LIGHT' ? t().themeLight : s.themeMode === 'DARK' ? t().themeDark : t().themeSys;
+      const langLabel = s.language === 'DE' ? 'Deutsch' : s.language === 'EN' ? 'English' : t().langSys;
+      return `
+        <header class="topbar"><div class="topbar-title">${t().settings}</div></header>
+        <main>
+          <div class="card" style="background:var(--primary-soft);border-color:var(--primary);cursor:pointer" onclick="openSub('SUPPORT')">
+            <div style="font-weight:800;font-size:16px;color:var(--on-primary-soft)">★ ${t().supportTitle}</div>
+            <div style="font-size:12px;color:var(--on-primary-soft);opacity:.85;margin-top:3px">${t().supportSub}</div>
+          </div>
+
+          <div class="sec-title">${t().displaySec}</div>
+          <div class="set-card">
+            <div class="set-row" onclick="cycleTheme()">
+              <div><div class="set-row-title">${t().theme}</div><div class="set-row-sub">${themeLabel}</div></div><span>›</span>
+            </div>
+            <div class="set-row" onclick="openSub('CHART_STYLE')">
+              <div><div class="set-row-title">${t().chartStyle}</div><div class="set-row-sub">${t().chartStyleSub}</div></div><span>›</span>
+            </div>
+            <div class="set-row" onclick="cycleLanguage()">
+              <div><div class="set-row-title">${t().language}</div><div class="set-row-sub">${langLabel}</div></div><span>›</span>
+            </div>
+          </div>
+
+          <div class="sec-title">${t().sessionsSec}</div>
+          <div class="set-card">
+            <div class="set-row" onclick="cycleSessionGap()">
+              <div><div class="set-row-title">${t().autoSplit}</div><div class="set-row-sub">${t().afterHours(s.sessionGapMinutes / 60)}</div></div><span>›</span>
+            </div>
+          </div>
+
+          <div class="sec-title">${t().backupSec}</div>
+          <div class="set-card">
+            <div class="set-row" onclick="exportBackup()">
+              <div><div class="set-row-title">${t().exportJson}</div><div class="set-row-sub">${t().exportSub}</div></div><span>↓</span>
+            </div>
+            <div class="set-row" onclick="document.getElementById('import-file').click()">
+              <div><div class="set-row-title">${t().importJson}</div><div class="set-row-sub">${t().importSub}</div></div><span>↑</span>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);padding:4px">GainTrace 1.0 · PWA · Offline</div>
+        </main>`;
+    }
+
+    function renderChartStyleSub() {
+      const s = state.settings;
+      const now = Date.now(), d = 86400000;
+      const previewSets = [
+        { id: 1, sessionId: 1, weightKg: 80, reps: 8, timestampMillis: now - 6 * d },
+        { id: 2, sessionId: 1, weightKg: 80, reps: 7, timestampMillis: now - 6 * d + 180000 },
+        { id: 3, sessionId: 2, weightKg: 82.5, reps: 8, timestampMillis: now - 3 * d },
+        { id: 4, sessionId: 2, weightKg: 82.5, reps: 6, timestampMillis: now - 3 * d + 180000 },
+        { id: 5, sessionId: 3, weightKg: 85, reps: 8, timestampMillis: now }
+      ];
+      const shapes = [['CROSS_X', 'X'], ['DOT', 'Punkt'], ['RING', 'Kreis'], ['DIAMOND', 'Raute']];
+      const bgs = [['SYSTEM', 'Standard'], ['HIGH_CONTRAST', 'AMOLED / Kontrast'], ['PAPER', 'DIN-A4 Papier']];
+      const grids = [['ALL', 'Vollständig'], ['HORIZONTAL_ONLY', 'Nur Gewicht'], ['NONE', 'Aus']];
+
+      return `
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="icon-btn" onclick="closeSub()">←</button>
+            <div class="topbar-title">${t().chartStyle}</div>
+          </div>
+        </header>
+        <main>
+          <div style="border-radius:16px;overflow:hidden;border:1px solid var(--border)">
+            ${renderMainChartSvg(previewSets, 175, false)}
+          </div>
+          <div class="sec-title">${t().shape}</div>
+          <div class="chips-row">
+            ${shapes.map(([k, lbl]) => `<button class="chip ${s.markerShape === k ? 'active' : ''}" onclick="setSetting('markerShape','${k}')">${lbl}</button>`).join('')}
+          </div>
+          <div class="sec-title">${t().colorPreset}</div>
+          <div class="chips-row">
+            ${Object.entries(PRESET_COLORS).map(([k, obj]) => {
+              const col = isDark() ? obj.dark[0] : obj.light[0];
+              return `<button class="chip ${s.colorPreset === k ? 'active' : ''}" onclick="setSetting('colorPreset','${k}')"><span class="color-dot" style="background:${col}"></span>${obj.label}</button>`;
+            }).join('')}
+          </div>
+          <div class="sec-title">${t().canvasBg}</div>
+          <div class="chips-row">
+            ${bgs.map(([k, lbl]) => `<button class="chip ${s.canvasStyle === k ? 'active' : ''}" onclick="setSetting('canvasStyle','${k}')">${lbl}</button>`).join('')}
+          </div>
+          <div class="sec-title">${t().grid}</div>
+          <div class="chips-row">
+            ${grids.map(([k, lbl]) => `<button class="chip ${s.gridLinesMode === k ? 'active' : ''}" onclick="setSetting('gridLinesMode','${k}')">${lbl}</button>`).join('')}
+          </div>
+          <div style="font-size:12px;color:var(--text-muted)">${t().gridNote}</div>
+        </main>`;
+    }
+
+    function renderEditorSub() {
+      const ex = state.data.exercises.find((e) => e.id === state.editingExerciseId) || null;
+      const presets = [0.5, 1, 2, 2.5, 5];
+      return `
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="icon-btn" onclick="closeSub()">←</button>
+            <div class="topbar-title">${ex ? t().editExercise : t().newExercise}</div>
+          </div>
+        </header>
+        <main>
+          <label style="font-size:13px;font-weight:700">${t().exName}</label>
+          <input id="ed-name" class="field" value="${ex ? ex.name : ''}" placeholder="Bankdrücken (Langhantel)" />
+          <label style="font-size:13px;font-weight:700">${t().weightInc}</label>
+          <div class="chips-row">
+            ${presets.map((p) => `<button class="chip" onclick="document.getElementById('ed-inc').value='${p}'">${p} kg</button>`).join('')}
+          </div>
+          <input id="ed-inc" class="field" type="number" step="0.25" value="${ex ? ex.weightIncrement : 2.5}" />
+          <div class="switch-row card">
+            <span style="font-size:14px">${t().allowNeg}</span>
+            <input id="ed-neg" class="toggle" type="checkbox" ${ex && ex.allowNegativeWeight ? 'checked' : ''} />
+          </div>
+          <button class="primary-btn" onclick="saveEditor()">${ex ? t().save : t().create}</button>
+          ${ex ? `<button class="danger-btn" onclick="deleteExercise(${ex.id})">${t().deleteEx}</button>` : ''}
+        </main>`;
+    }
+
+    function renderSupportSub() {
+      return `
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="icon-btn" onclick="closeSub()">←</button>
+            <div class="topbar-title">${t().supportTitle}</div>
+          </div>
+        </header>
+        <main>
+          <div class="card" style="background:var(--primary-soft);border-color:var(--primary);text-align:center;padding:18px">
+            <div style="font-size:18px;font-weight:800;color:var(--on-primary-soft)">Dauerhaft kostenlos & werbefrei</div>
+            <div style="font-size:13px;color:var(--on-primary-soft);margin-top:6px">Alle Kernfunktionen und beide Diagrammansichten bleiben dauerhaft gratis.</div>
+          </div>
+          <div class="tier-grid">
+            <div class="tier-card"><div style="font-size:12px">1 Monat</div><div style="font-size:18px;font-weight:800;color:var(--primary)">0,59 €</div></div>
+            <div class="tier-card active"><div style="font-size:12px;font-weight:700">3 Monate</div><div style="font-size:18px;font-weight:800;color:var(--primary)">1,49 €</div></div>
+            <div class="tier-card"><div style="font-size:12px">12 Monate</div><div style="font-size:18px;font-weight:800;color:var(--primary)">3,99 €</div></div>
+          </div>
+          <div class="card" style="font-size:14px;line-height:1.7">
+            ✓ CSV- & PDF-Export (geplant)<br/>
+            ✓ Erweiterte Statistiken<br/>
+            ✓ Eigene Diagrammfarben & Formen<br/>
+            ✓ Komfort-Backups
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);text-align:center">In dieser PWA-Testversion sind bereits alle Diagramm-Optionen freigeschaltet.</div>
+        </main>`;
+    }
+
+    function render() {
+      applyTheme();
+      const app = document.getElementById('app');
+      let body = '';
+      if (state.subScreen === 'CHART_STYLE') body = renderChartStyleSub();
+      else if (state.subScreen === 'EDITOR') body = renderEditorSub();
+      else if (state.subScreen === 'SUPPORT') body = renderSupportSub();
+      else {
+        if (state.tab === 'ACTIVE') body = renderActiveView();
+        else if (state.tab === 'EXERCISES') body = renderExercisesView();
+        else body = renderSettingsView();
+        body += `
+          <nav class="bottom-nav">
+            <button class="nav-item ${state.tab === 'EXERCISES' ? 'active' : ''}" onclick="setTab('EXERCISES')">
+              <span class="nav-pill">🏋️</span><span>${t().exercises}</span>
+            </button>
+            <button class="nav-item ${state.tab === 'ACTIVE' ? 'active' : ''}" onclick="setTab('ACTIVE')">
+              <span class="nav-pill">📈</span><span>${t().active}</span>
+            </button>
+            <button class="nav-item ${state.tab === 'SETTINGS' ? 'active' : ''}" onclick="setTab('SETTINGS')">
+              <span class="nav-pill">⚙️</span><span>${t().settings}</span>
+            </button>
+          </nav>`;
+      }
+
+      if (state.snackbar) {
+        body += `<div class="snackbar"><span>${state.snackbar.text}</span>${state.snackbar.undoAction ? `<button onclick="runUndo()">${t().undo}</button>` : ''}</div>`;
+      }
+      if (state.modal) {
+        body += `<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal">${state.modal}</div></div>`;
+      }
+
+      app.innerHTML = body;
+
+      app.querySelectorAll('[data-set-id]').forEach((el) => {
+        el.addEventListener('click', () => openSetModal(Number(el.getAttribute('data-set-id'))));
+      });
+    }
+
+    window.setTab = (tab) => { state.tab = tab; state.reordering = false; render(); if (tab === 'ACTIVE') requestAnimationFrame(scrollChartRight); };
+    window.openSub = (s) => { state.subScreen = s; render(); };
+    window.closeSub = () => { state.subScreen = null; render(); };
+    window.setAxis = (m) => { state.xAxisMode = m; render(); requestAnimationFrame(scrollChartRight); };
+    window.changeZoom = (d) => { state.zoom = Math.max(0.6, Math.min(2.5, state.zoom + d)); render(); requestAnimationFrame(scrollChartRight); };
+    window.stepWeight = (dir) => {
+      const ex = getActiveExercise(); if (!ex) return;
+      const next = Math.round((state.inputWeight + dir * ex.weightIncrement) * 100) / 100;
+      state.inputWeight = ex.allowNegativeWeight ? next : Math.max(0, next);
+      render();
+    };
+    window.stepReps = (dir) => { state.inputReps = Math.max(1, state.inputReps + dir); render(); };
+    window.logSet = logSet;
+    window.runUndo = () => { if (state.snackbar?.undoAction) state.snackbar.undoAction(); };
+    window.closeModal = () => { state.modal = null; render(); };
+    window.selectExercise = (id) => {
+      state.settings.lastSelectedExerciseId = id;
+      state.lastSyncedExId = null;
+      state.tab = 'ACTIVE';
+      persist(); render(); requestAnimationFrame(scrollChartRight);
+    };
+    window.setSort = (mode) => { state.settings.exerciseSortMode = mode; state.reordering = false; persist(); render(); };
+    window.toggleReorder = () => { state.reordering = !state.reordering; if (state.reordering) state.settings.exerciseSortMode = 'CUSTOM'; render(); };
+    window.moveExercise = moveExercise;
+    window.setSetting = (k, v) => { state.settings[k] = v; persist(); render(); };
+    window.cycleTheme = () => {
+      const order = ['SYSTEM', 'LIGHT', 'DARK'];
+      state.settings.themeMode = order[(order.indexOf(state.settings.themeMode) + 1) % 3];
+      persist(); render();
+    };
+    window.cycleLanguage = () => {
+      const order = ['SYSTEM', 'DE', 'EN'];
+      state.settings.language = order[(order.indexOf(state.settings.language) + 1) % 3];
+      persist(); render();
+    };
+    window.cycleSessionGap = () => {
+      const order = [120, 180, 240, 360];
+      state.settings.sessionGapMinutes = order[(order.indexOf(state.settings.sessionGapMinutes) + 1) % order.length];
+      persist(); render();
+    };
+    window.openEditor = (id) => { state.editingExerciseId = id; state.subScreen = 'EDITOR'; render(); };
+    window.saveEditor = () => {
+      const name = document.getElementById('ed-name').value.trim();
+      const inc = parseFloat(document.getElementById('ed-inc').value) || 2.5;
+      const neg = document.getElementById('ed-neg').checked;
+      if (!name || inc <= 0) return;
+      if (state.editingExerciseId) {
+        const ex = state.data.exercises.find((e) => e.id === state.editingExerciseId);
+        if (ex) { ex.name = name; ex.weightIncrement = inc; ex.allowNegativeWeight = neg; }
+      } else {
+        const newEx = {
+          id: Date.now(), name, weightIncrement: inc, repIncrement: 1,
+          allowNegativeWeight: neg, sortOrder: state.data.exercises.length
+        };
+        state.data.exercises.push(newEx);
+        state.settings.lastSelectedExerciseId = newEx.id;
+        state.lastSyncedExId = null;
+        state.tab = 'ACTIVE';
+      }
+      state.subScreen = null; persist(); render();
+    };
+    window.deleteExercise = (id) => {
+      if (!confirm('Übung und alle Sätze löschen?')) return;
+      state.data.exercises = state.data.exercises.filter((e) => e.id !== id);
+      state.data.sets = state.data.sets.filter((s) => s.exerciseId !== id);
+      state.subScreen = null; state.tab = 'EXERCISES'; persist(); render();
+    };
+
+    window.openIncrementModal = () => {
+      const ex = getActiveExercise(); if (!ex) return;
+      const presets = [0.5, 1, 1.25, 2, 2.5, 5, 10];
+      state.modal = `
+        <h3>${t().incPickerTitle}</h3>
+        <div class="chips-row">
+          ${presets.map((p) => `<button class="chip ${Math.abs(ex.weightIncrement - p) < 0.01 ? 'active' : ''}" onclick="applyInc(${p})">${fmtKg(p)} kg</button>`).join('')}
+        </div>
+        <input id="custom-inc" class="field" type="number" step="0.25" placeholder="${t().customKg}" />
+        <div class="modal-actions">
+          <button class="text-btn" onclick="closeModal()">${t().cancel}</button>
+          <button class="solid-btn" onclick="applyCustomInc()">OK</button>
+        </div>`;
+      render();
+    };
+    window.applyInc = (v) => { const ex = getActiveExercise(); if (ex && v > 0) { ex.weightIncrement = v; persist(); } closeModal(); };
+    window.applyCustomInc = () => { const v = parseFloat(document.getElementById('custom-inc').value); if (v > 0) applyInc(v); else closeModal(); };
+
+    window.openDirectInput = (kind) => {
+      const val = kind === 'weight' ? state.inputWeight : state.inputReps;
+      state.modal = `
+        <h3>${kind === 'weight' ? t().weightLabel : t().repsLabel}</h3>
+        <input id="direct-val" class="field" type="number" step="${kind === 'weight' ? '0.25' : '1'}" value="${val}" />
+        <div class="modal-actions">
+          <button class="text-btn" onclick="closeModal()">${t().cancel}</button>
+          <button class="solid-btn" onclick="applyDirect('${kind}')">OK</button>
+        </div>`;
+      render();
+    };
+    window.applyDirect = (kind) => {
+      const raw = parseFloat(document.getElementById('direct-val').value);
+      const ex = getActiveExercise();
+      if (!isNaN(raw)) {
+        if (kind === 'weight') state.inputWeight = ex?.allowNegativeWeight ? raw : Math.max(0, raw);
+        else state.inputReps = Math.max(1, Math.round(raw));
+      }
+      closeModal();
+    };
+
+    window.openRestAlarmModal = () => {
+      const presets = [60, 90, 120, 150, 180, 240, 300];
+      state.modal = `
+        <h3>${t().restAlarm}</h3>
+        <div class="switch-row">
+          <span>${t().restAlarmToggle}</span>
+          <input id="al-en" class="toggle" type="checkbox" ${state.settings.restAlarmEnabled ? 'checked' : ''} />
+        </div>
+        <div class="chips-row">
+          ${presets.map((p) => `<button class="chip ${state.settings.restAlarmSeconds === p ? 'active' : ''}" onclick="setAlarmPreset(${p})">${fmtDur(p)}</button>`).join('')}
+        </div>
+        <button class="text-btn" style="border:1px solid var(--border)" onclick="triggerRestAlert()">🔔 ${t().testSignal}</button>
+        <div class="modal-actions">
+          <button class="text-btn" onclick="closeModal()">${t().cancel}</button>
+          <button class="solid-btn" onclick="saveRestAlarm()">${t().save}</button>
+        </div>`;
+      render();
+    };
+    window.setAlarmPreset = (sec) => { state.settings.restAlarmSeconds = sec; state.settings.restAlarmEnabled = true; persist(); openRestAlarmModal(); };
+    window.saveRestAlarm = () => {
+      state.settings.restAlarmEnabled = document.getElementById('al-en').checked;
+      persist(); closeModal();
+    };
+    window.triggerRestAlert = triggerRestAlert;
+
+    window.openSetModal = (setId) => {
+      const s = state.data.sets.find((x) => x.id === setId); if (!s) return;
+      const list = getSetsForExercise(s.exerciseId);
+      const num = list.findIndex((x) => x.id === setId) + 1;
+      state.modal = `
+        <h3>${t().setDialogTitle(num)}</h3>
+        <div style="font-size:22px;font-weight:800">${fmtKg(s.weightKg)} kg × ${s.reps} ${t().repsShort}</div>
+        <div style="font-size:12px;color:var(--text-muted)">${new Date(s.timestampMillis).toLocaleString()}</div>
+        <input id="es-w" class="field" type="number" step="0.25" value="${s.weightKg}" />
+        <input id="es-r" class="field" type="number" step="1" value="${s.reps}" />
+        <div class="modal-actions">
+          <button class="text-btn" style="color:var(--danger)" onclick="deleteSet(${s.id})">${t().delete}</button>
+          <button class="solid-btn" onclick="saveEditedSet(${s.id})">${t().save}</button>
+        </div>`;
+      render();
+    };
+    window.saveEditedSet = (id) => {
+      const s = state.data.sets.find((x) => x.id === id);
+      if (s) {
+        const w = parseFloat(document.getElementById('es-w').value);
+        const r = parseInt(document.getElementById('es-r').value, 10);
+        if (!isNaN(w)) s.weightKg = w;
+        if (!isNaN(r) && r >= 1) s.reps = r;
+        persist();
+      }
+      closeModal();
+    };
+    window.deleteSet = (id) => {
+      state.data.sets = state.data.sets.filter((x) => x.id !== id);
+      persist(); closeModal();
+    };
+
+    window.exportBackup = () => {
+      const blob = new Blob([JSON.stringify({ formatVersion: 1, exportedAtMillis: Date.now(), ...state.data }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `gaintrace_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showSnackbar(t().backupExported);
+    };
+
+    document.getElementById('import-file').addEventListener('change', (e) => {
+      const file = e.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.exercises) || !Array.isArray(parsed.sets)) throw new Error();
+          state.data = { exercises: parsed.exercises, sets: parsed.sets };
+          state.lastSyncedExId = null;
+          persist(); render();
+          showSnackbar(t().backupImported(parsed.sets.length));
+        } catch { showSnackbar(t().backupError); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    setInterval(() => {
+      const ex = getActiveExercise();
+      if (!ex) return;
+      const sets = getSetsForExercise(ex.id);
+      const last = sets[sets.length - 1];
+      if (!last) return;
+      const elapsed = Math.max(0, Math.floor((Date.now() - last.timestampMillis) / 1000));
+      const valEl = document.getElementById('timer-val');
+      const barEl = document.getElementById('timer-bar');
+      if (valEl) valEl.textContent = elapsed >= 10800 ? '> 3 Std.' : fmtDur(elapsed);
+      const overdue = state.settings.restAlarmEnabled && elapsed >= state.settings.restAlarmSeconds;
+      if (barEl) barEl.classList.toggle('overdue', overdue);
+      if (overdue && elapsed < state.settings.restAlarmSeconds + 15 && state.alertedTimestamp !== last.timestampMillis) {
+        state.alertedTimestamp = last.timestampMillis;
+        triggerRestAlert();
+      }
+    }, 1000);
+
+    render();
+    requestAnimationFrame(scrollChartRight);
+  </script>
+</body>
+</html>
